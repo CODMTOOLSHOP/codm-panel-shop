@@ -161,6 +161,13 @@ body::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w
 @media(max-width:560px){:root{--c:12px}.deck-go em{display:none}.tool .glyph,.deck-ic{width:42px;height:42px}}
 table{font-family:var(--mono)}th{font:11px var(--mono)!important;letter-spacing:.14em;color:var(--gold)!important;text-transform:uppercase}td{font-family:var(--mono);font-size:13px}
 .nav::before{content:none}
+#statCards{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))!important}.bars{display:grid;gap:10px;margin-top:12px}.bar-row{display:grid;grid-template-columns:140px 1fr 56px;gap:10px;align-items:center;font:12px var(--mono)}.bar-row .tr{height:14px;background:rgba(25,240,255,.08);border:1px solid var(--line)}.bar-row .tr i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--mag))}.bar-row b{text-align:right;color:var(--gold2)}
+.cols{display:flex;align-items:flex-end;gap:5px;height:170px;margin-top:14px;padding-top:18px}.cols .c{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;min-width:0}.cols .c i{display:block;width:100%;background:linear-gradient(0deg,var(--gold),var(--mag));min-height:2px}.cols .c b{font:10px var(--mono);color:var(--gold2);font-weight:400;margin-bottom:3px}.cols .c small{font:9px var(--mono);color:var(--muted);margin-top:4px;writing-mode:vertical-rl;transform:rotate(180deg)}
+.news-adm{padding:12px 14px;border-left:3px solid var(--mag);background:rgba(25,240,255,.05);margin-top:10px;display:flex;justify-content:space-between;gap:12px}.news-adm p{margin:4px 0 0;white-space:pre-wrap}
+.price-ed{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.ban{color:var(--red)!important;border-color:rgba(255,61,113,.5)!important}
+@media(max-width:560px){.bar-row{grid-template-columns:96px 1fr 44px}}
+@media(max-width:800px){.side{background:linear-gradient(160deg,rgba(9,18,36,.97),rgba(3,7,16,.99))!important;border:1px solid var(--line)!important;overflow-x:auto}.side::before{display:none}}
 </style>
 </head>
 <body><div class="shell">
@@ -180,7 +187,7 @@ table{font-family:var(--mono)}th{font:11px var(--mono)!important;letter-spacing:
 /* LOCAL MODE: built-in browser backend (no server). Change SECRET to your own text, THE SAME in both HTML files. */
 var BASE="https://YOUR-DOMAIN.COM",SECRET="97330d49bf1abd5ccb98bddb1af19424",K="neonDB",DK="neonDevice",COST=100,mem=null,dm=null;
 function load(){try{var s=localStorage.getItem(K);if(s)return JSON.parse(s)}catch(e){}return mem||{}}
-function D(){var d=load();d.users=d.users||{};d.keys=d.keys||[];d.ledger=d.ledger||[];d.sessions=d.sessions||{};d.redeemed=d.redeemed||[];return d}
+function D(){var d=load();d.users=d.users||{};d.keys=d.keys||[];d.ledger=d.ledger||[];d.sessions=d.sessions||{};d.redeemed=d.redeemed||[];d.config=d.config||{contact:"",prices:[{points:500,price:"Ask admin"},{points:1000,price:"Ask admin"},{points:2500,price:"Ask admin"}]};d.news=d.news||[];d.promos=d.promos||[];d.stats=d.stats||{tools:{},days:{}};return d}
 function save(d){mem=d;try{localStorage.setItem(K,JSON.stringify(d))}catch(e){}}
 function rnd(n){var u=new Uint8Array(n);if(window.crypto&&crypto.getRandomValues)crypto.getRandomValues(u);else for(var q=0;q<n;q++)u[q]=Math.floor(Math.random()*256);return Array.from(u).map(function(x){return x.toString(16).padStart(2,"0")}).join("")}
 function dev(){var v=null;try{v=localStorage.getItem(DK)}catch(e){}v=v||dm;if(!v){v=rnd(8);dm=v;try{localStorage.setItem(DK,v)}catch(e){}}return v}
@@ -200,6 +207,8 @@ function E(c,e){return[c,{error:e}]}
 function led(n,t,a){d.ledger.unshift({createdAt:new Date().toLocaleString(),username:n,description:t,amount:a});d.ledger=d.ledger.slice(0,300)}
 function mk(r,n){var t=rnd(12);d.sessions[t]={role:r,username:n};return t}
 if(p==="/health")return[200,{ok:true}];
+if(p==="/api/news")return[200,{items:d.news.slice(0,10)}];
+if(p==="/api/config")return[200,{contact:d.config.contact||"",prices:d.config.prices||[]}];
 if(p==="/api/auth/register"||p==="/api/auth/login"){
 var nm=String(b.username||"").trim(),pw=String(b.password||""),k=nm.toLowerCase();
 if(p.slice(-8)==="register"){
@@ -207,7 +216,7 @@ if(!/^[A-Za-z0-9_]{3,20}$/.test(nm))return E(400,"Username: 3-20 letters, number
 if(pw.length<6)return E(400,"Password must be at least 6 characters.");
 if(d.users[k])return E(409,"Username already taken.");
 d.users[k]={username:nm,pass:await sha("pw|"+k+"|"+pw),balance:0,deviceId:dev(),status:"ACTIVE"}}
-else{var x=d.users[k];if(!x||x.pass!==await sha("pw|"+k+"|"+pw))return E(401,"Wrong username or password.")}
+else{var x=d.users[k];if(!x||x.pass!==await sha("pw|"+k+"|"+pw))return E(401,"Wrong username or password.");if(x.status==="BANNED")return E(403,"This account is banned. Contact the admin.")}
 var t=mk("user",k);save(d);return[200,{token:t}]}
 if(p==="/api/admin/login"){
 var an=String(b.username||"").trim(),ap=String(b.password||"");
@@ -217,7 +226,7 @@ var at=mk("admin",an);save(d);return[200,{token:at}]}
 if(p.indexOf("/api/admin/")===0){
 if(!ss||ss.role!=="admin")return E(401,"Admin sign-in required.");
 if(p==="/api/admin/overview"){var us=Object.values(d.users);return[200,{users:us.length,pointsInCirculation:us.reduce(function(s,x){return s+x.balance},0),keysRedeemed:d.redeemed.length}]}
-if(p==="/api/admin/users")return[200,{users:Object.values(d.users).map(function(x){return{username:x.username,balance:x.balance,deviceId:x.deviceId,status:x.status}})}];
+if(p==="/api/admin/users")return[200,{users:Object.values(d.users).map(function(x){return{username:x.username,balance:x.balance,deviceId:x.deviceId,status:x.status,spent:x.spent||0,runs:x.runs||0,last:x.last||""}})}];
 if(p==="/api/admin/ledger")return[200,{items:d.ledger}];
 if(p==="/api/admin/keys"&&!b.amount)return[200,{keys:d.keys.map(function(x){var st=d.redeemed.indexOf(x.nonce)>-1?"REDEEMED":(x.exp&&x.exp<Date.now()/1000?"EXPIRED":"ACTIVE");return{keyId:x.keyId,username:x.username,amount:x.amount,expiresAt:x.exp?new Date(x.exp*1000).toLocaleDateString():"Never",status:st}})}];
 if(p==="/api/admin/keys"){
@@ -229,8 +238,20 @@ d.keys.unshift({keyId:nc.toUpperCase(),username:b.username,amount:am,exp:ex,nonc
 return[200,{key:key,keyId:nc.toUpperCase(),expiresAt:ex?new Date(ex*1000).toLocaleDateString():"Never"}]}
 var m=p.match(/^\/api\/admin\/users\/([^/]+)\/adjust$/);
 if(m){var tu=d.users[decodeURIComponent(m[1]).toLowerCase()];if(!tu)return E(404,"User not found.");var n=Number(b.amount);if(!Number.isInteger(n)||tu.balance+n<0)return E(400,"Invalid amount (balance cannot go below 0).");tu.balance+=n;led(tu.username,String(b.reason||"Admin adjustment"),n);save(d);return[200,{balance:tu.balance}]}
+
+var ms=p.match(/^\/api\/admin\/users\/([^/]+)\/status$/);
+if(ms){var su=d.users[decodeURIComponent(ms[1]).toLowerCase()];if(!su)return E(404,"User not found.");su.status=b.status==="BANNED"?"BANNED":"ACTIVE";save(d);return[200,{status:su.status}]}
+if(p==="/api/admin/stats"){var days=[];for(var di=13;di>=0;di--){var dt=new Date(Date.now()-di*86400000).toISOString().slice(0,10);days.push({day:dt,spent:d.stats.days[dt]||0})}
+var us2=Object.values(d.users),top=us2.filter(function(x){return x.spent}).sort(function(a,c){return c.spent-a.spent}).slice(0,10).map(function(x){return{username:x.username,spent:x.spent||0,runs:x.runs||0}});
+return[200,{tools:d.stats.tools,days:days,top:top,users:us2.length,keysRedeemed:d.redeemed.length,keysIssued:d.keys.length,totalSpent:us2.reduce(function(s,x){return s+(x.spent||0)},0),totalRuns:us2.reduce(function(s,x){return s+(x.runs||0)},0)}]}
+if(p==="/api/admin/announce"){var an1=String(b.title||"").trim().slice(0,80),an2=String(b.text||"").trim().slice(0,600);if(!an1&&!an2)return E(400,"Enter a title or a message.");d.news.unshift({id:rnd(4),title:an1,text:an2,date:new Date().toLocaleDateString()});d.news=d.news.slice(0,30);save(d);return[200,{ok:true}]}
+if(p==="/api/admin/announce/delete"){d.news=d.news.filter(function(x){return x.id!==b.id});save(d);return[200,{ok:true}]}
+if(p==="/api/admin/promos"&&!b.points)return[200,{promos:d.promos.map(function(x){return{code:x.code,points:x.points,maxUses:x.maxUses,used:x.used.length,expiresAt:x.exp?new Date(x.exp*1000).toLocaleDateString():"Never",status:(x.exp&&x.exp<Date.now()/1000)?"EXPIRED":(x.maxUses&&x.used.length>=x.maxUses?"FULL":"ACTIVE")}})}];
+if(p==="/api/admin/promos"){var pt=Number(b.points),mx=Number(b.maxUses)||0,pcode=String(b.code||"").trim().toUpperCase()||("PR"+rnd(3).toUpperCase());if(!/^[A-Z0-9_-]{3,24}$/.test(pcode))return E(400,"Code: 3-24 letters or numbers.");if(!Number.isInteger(pt)||pt<1||pt>100000)return E(400,"Points must be 1 to 100,000.");if(d.promos.some(function(x){return x.code===pcode}))return E(409,"That code already exists.");var pe=b.expiryDays>0?Math.floor(Date.now()/1000)+b.expiryDays*86400:0;d.promos.unshift({code:pcode,points:pt,maxUses:mx,exp:pe,used:[]});save(d);return[200,{code:pcode}]}
+if(p==="/api/admin/promos/delete"){d.promos=d.promos.filter(function(x){return x.code!==b.code});save(d);return[200,{ok:true}]}
+if(p==="/api/admin/config"){d.config.contact=String(b.contact||"").trim().slice(0,300);var prs=Array.isArray(b.prices)?b.prices:[];d.config.prices=prs.slice(0,12).map(function(x){return{points:Number(x.points)||0,price:String(x.price||"").slice(0,30)}}).filter(function(x){return x.points>0});save(d);return[200,{ok:true}]}
 return E(404,"Unknown route.")}
-if(!u)return E(401,"Please sign in.");
+if(!u)return E(401,"Please sign in.");if(u.status==="BANNED")return E(403,"This account is banned. Contact the admin.");
 if(p==="/api/me")return[200,{user:{username:u.username},balance:u.balance,deviceId:dev()}];
 if(p==="/api/points")return[200,{balance:u.balance}];
 if(p==="/api/activity")return[200,{items:d.ledger.filter(function(x){return x.username===u.username}).map(function(x){return{label:x.description,amount:x.amount,createdAt:x.createdAt}})}];
@@ -244,6 +265,7 @@ if(f[0]!==dev())return E(403,"This key belongs to a different device.");
 if(ee&&ee<Date.now()/1000)return E(400,"This key has expired.");
 if(d.redeemed.indexOf(f[3])>-1)return E(409,"Key already redeemed.");
 u.balance+=ea;d.redeemed.push(f[3]);led(u.username,"Key redeemed",ea);save(d);return[200,{balance:u.balance,added:ea}]}
+if(p==="/api/points/promo"){var pc=String(b.code||"").trim().toUpperCase(),pm=d.promos.find(function(x){return x.code===pc});if(!pm)return E(404,"Invalid promo code.");if(pm.exp&&pm.exp<Date.now()/1000)return E(400,"This promo code has expired.");if(pm.maxUses&&pm.used.length>=pm.maxUses)return E(400,"This promo code has reached its limit.");var uk=u.username.toLowerCase();if(pm.used.indexOf(uk)>-1)return E(409,"You already used this code.");pm.used.push(uk);u.balance+=pm.points;led(u.username,"Promo "+pc,pm.points);save(d);return[200,{balance:u.balance,added:pm.points}]}
 var r=p.match(/^\/api\/tools\/([\w-]+)\/run$/);
 if(r){var fn=T[r[1]],inp=String(b.input||"");
 if(!fn)return E(404,"Unknown tool.");
@@ -317,6 +339,57 @@ function tick(){var d=new Date(),s=Math.floor((Date.now()-t0)/1000);var c=$("sbC
 tick();setInterval(tick,1000);
 var hc=document.createElement("div");hc.className="hud-corners";hc.innerHTML="<i></i><i></i><i></i><i></i>";document.body.appendChild(hc);
 var au=$("authView");if(au){var r=document.createElement("div");r.className="reactor";r.innerHTML="<i></i><i></i><i></i><b></b>";au.appendChild(r)}
+})();
+</script>
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+var main=document.querySelector("main"),side=document.querySelector(".side");
+function addNav(p,l){var b=document.createElement("button");b.className="nav";b.dataset.page=p;b.innerHTML=l;side.appendChild(b);return b}
+function addPage(id,html){var s=document.createElement("section");s.id="page-"+id;s.className="hidden";s.innerHTML=html;main.appendChild(s);return s}
+function dl(name,text,type){try{var b=new Blob([text],{type:type||"text/plain"}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},600)}catch(e){toast("Download not supported here.")}}
+function csv(rows,cols){function q(v){v=String(v==null?"":v);return/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}return cols.join(",")+"\n"+rows.map(function(r){return cols.map(function(c){return q(r[c])}).join(",")}).join("\n")}
+function day(){return new Date().toISOString().slice(0,10)}
+/* pages */
+var nStats=addNav("stats","▥ &nbsp; Stats"),nNews=addNav("news","✉ &nbsp; Announcements"),nPromo=addNav("promos","✪ &nbsp; Promo codes"),nSet=addNav("settings","⚙ &nbsp; Shop settings");
+addPage("stats",'<div class="heading"><div><div class="eyebrow">USAGE ANALYTICS</div><h1>Stats</h1><div class="muted">Tool usage, points spent and top users.</div></div><button class="secondary" id="reloadStats">REFRESH</button></div><div class="stats" id="statCards"></div><div class="card" style="margin-top:14px"><div class="eyebrow">USAGE PER TOOL</div><div class="bars" id="toolBars"></div></div><div class="card" style="margin-top:14px"><div class="eyebrow">POINTS SPENT · LAST 14 DAYS</div><div class="cols" id="dayCols"></div></div><div class="card tablewrap" style="margin-top:14px"><div class="eyebrow">TOP SPENDERS</div><table><thead><tr><th>#</th><th>USERNAME</th><th>POINTS USED</th><th>RUNS</th></tr></thead><tbody id="topBody"></tbody></table></div>');
+addPage("news",'<div class="heading"><div><div class="eyebrow">BROADCAST</div><h1>Announcements</h1><div class="muted">Shown on every user\'s Home page.</div></div></div><div class="card"><div class="field"><label>TITLE</label><input id="newsTitle" maxlength="80" placeholder="e.g. New skins added"></div><div class="field"><label>MESSAGE</label><textarea id="newsText" rows="3" maxlength="600" placeholder="Write the announcement…"></textarea></div><button class="primary" id="newsPub">PUBLISH</button></div><div id="newsAdm"></div>');
+addPage("promos",'<div class="heading"><div><div class="eyebrow">MARKETING</div><h1>Promo codes</h1><div class="muted">Users redeem these in their Points wallet. One use per user.</div></div></div><div class="card"><div class="row"><div class="field"><label>CODE (LEAVE EMPTY TO AUTO-GENERATE)</label><input id="prCode" placeholder="WELCOME100"></div><div class="field"><label>POINTS</label><input id="prPts" type="number" min="1" value="100"></div></div><div class="row"><div class="field"><label>MAX USES (0 = UNLIMITED)</label><input id="prMax" type="number" min="0" value="0"></div><div class="field"><label>EXPIRES</label><select id="prExp"><option value="0">Never</option><option value="1">1 day</option><option value="7">7 days</option><option value="30">30 days</option></select></div></div><button class="primary" id="prMake">CREATE PROMO CODE</button></div><div class="card tablewrap" style="margin-top:14px"><table><thead><tr><th>CODE</th><th>POINTS</th><th>USED</th><th>EXPIRES</th><th>STATUS</th><th></th></tr></thead><tbody id="prBody"></tbody></table></div>');
+addPage("settings",'<div class="heading"><div><div class="eyebrow">SHOP</div><h1>Shop settings</h1><div class="muted">Contact link and price list shown in the users\' Points wallet.</div></div></div><div class="card"><div class="field"><label>CONTACT LINK (e.g. https://wa.me/1234567890 or https://t.me/yourname)</label><input id="cfgContact" placeholder="https://wa.me/..."></div><div class="eyebrow" style="margin-top:12px">PRICE LIST (POINTS → PRICE TEXT)</div><div id="cfgPrices" style="margin-top:8px"></div><button class="primary" id="cfgSave">SAVE SHOP SETTINGS</button></div>');
+/* extend page() + nav */
+var oldPage=page;page=function(p){["stats","news","promos","settings"].forEach(function(x){$("page-"+x).classList.toggle("hidden",x!==p)});oldPage(p);document.querySelectorAll(".nav").forEach(function(n){n.classList.toggle("active",n.dataset.page===p)})};
+var LOAD={stats:loadStats,news:loadNews,promos:loadPromos,settings:loadCfg};
+[nStats,nNews,nPromo,nSet].forEach(function(b){b.onclick=async function(){page(b.dataset.page);try{await LOAD[b.dataset.page]()}catch(e){toast(e.message)}}});
+/* stats */
+var NAMES={"builder":"Builder","auto-updater":"Auto Updater","mix-skin-ultra":"Mix Skin Ultra","name-tagger":"Name Tagger","character-generator":"Character Gen","gun-skin-generator":"Gun Skin Gen"};
+async function loadStats(){var d=await api("/api/admin/stats",{method:"POST",body:"{}"});
+$("statCards").innerHTML=[["REGISTERED USERS",d.users],["POINTS SPENT",Number(d.totalSpent).toLocaleString()],["TOOL RUNS",Number(d.totalRuns).toLocaleString()],["KEYS ISSUED / REDEEMED",d.keysIssued+" / "+d.keysRedeemed]].map(function(x){return'<div class="card"><div class="muted">'+x[0]+'</div><div class="stat">'+esc(x[1])+'</div></div>'}).join("");
+var t=d.tools||{},ids=Object.keys(NAMES).concat(Object.keys(t).filter(function(k){return!NAMES[k]})),mx=Math.max.apply(null,ids.map(function(k){return t[k]||0}).concat([1]));
+$("toolBars").innerHTML=ids.map(function(k){var v=t[k]||0;return'<div class="bar-row"><span>'+esc(NAMES[k]||k)+'</span><div class="tr"><i style="width:'+Math.round(v/mx*100)+'%"></i></div><b>'+v+'</b></div>'}).join("");
+var dm=Math.max.apply(null,d.days.map(function(x){return x.spent}).concat([1]));
+$("dayCols").innerHTML=d.days.map(function(x){return'<div class="c"><b>'+(x.spent||"")+'</b><i style="height:'+Math.max(2,Math.round(x.spent/dm*100))+'%"></i><small>'+x.day.slice(5)+'</small></div>'}).join("");
+$("topBody").innerHTML=(d.top||[]).map(function(u,i){return'<tr><td>'+(i+1)+'</td><td>'+esc(u.username)+'</td><td>'+Number(u.spent).toLocaleString()+' PTS</td><td>'+u.runs+'</td></tr>'}).join("")||'<tr><td colspan="4" class="muted">No usage yet.</td></tr>'}
+$("reloadStats").onclick=function(){loadStats().catch(function(e){toast(e.message)})};
+/* news */
+async function loadNews(){var d=await api("/api/news");$("newsAdm").innerHTML=(d.items||[]).map(function(n){return'<div class="news-adm"><div><b>'+esc(n.title||"Announcement")+'</b> <span class="muted">'+esc(n.date)+'</span><p>'+esc(n.text)+'</p></div><button class="secondary ban" data-del="'+esc(n.id)+'">DELETE</button></div>'}).join("")||'<div class="muted" style="margin-top:12px">No announcements yet.</div>'}
+$("newsPub").onclick=async function(){try{await api("/api/admin/announce",{method:"POST",body:JSON.stringify({title:$("newsTitle").value,text:$("newsText").value})});$("newsTitle").value="";$("newsText").value="";await loadNews();toast("Announcement published.")}catch(e){toast(e.message)}};
+$("newsAdm").onclick=async function(e){var b=e.target.closest("[data-del]");if(!b)return;try{await api("/api/admin/announce/delete",{method:"POST",body:JSON.stringify({id:b.dataset.del})});await loadNews()}catch(x){toast(x.message)}};
+/* promos */
+async function loadPromos(){var d=await api("/api/admin/promos",{method:"POST",body:"{}"});$("prBody").innerHTML=(d.promos||[]).map(function(p){return'<tr><td>'+esc(p.code)+'</td><td>'+p.points+' PTS</td><td>'+p.used+(p.maxUses?" / "+p.maxUses:"")+'</td><td>'+esc(p.expiresAt)+'</td><td>'+esc(p.status)+'</td><td><button class="secondary ban" data-pdel="'+esc(p.code)+'">DELETE</button></td></tr>'}).join("")||'<tr><td colspan="6" class="muted">No promo codes yet.</td></tr>'}
+$("prMake").onclick=async function(){try{var d=await api("/api/admin/promos",{method:"POST",body:JSON.stringify({code:$("prCode").value,points:Number($("prPts").value),maxUses:Number($("prMax").value),expiryDays:Number($("prExp").value)})});$("prCode").value="";await loadPromos();toast("Promo code created: "+d.code)}catch(e){toast(e.message)}};
+$("prBody").onclick=async function(e){var b=e.target.closest("[data-pdel]");if(!b)return;try{await api("/api/admin/promos/delete",{method:"POST",body:JSON.stringify({code:b.dataset.pdel})});await loadPromos()}catch(x){toast(x.message)}};
+/* shop settings */
+async function loadCfg(){var d=await api("/api/config");$("cfgContact").value=d.contact||"";var pr=(d.prices||[]).slice(0,6);while(pr.length<6)pr.push({points:"",price:""});$("cfgPrices").innerHTML=pr.map(function(p,i){return'<div class="price-ed"><input type="number" min="0" placeholder="Points" data-pp="'+i+'" value="'+esc(p.points||"")+'"><input placeholder="Price text, e.g. $5" data-pt="'+i+'" value="'+esc(p.price||"")+'"></div>'}).join("")}
+$("cfgSave").onclick=async function(){var pr=[];for(var i=0;i<6;i++){var a=document.querySelector('[data-pp="'+i+'"]'),b=document.querySelector('[data-pt="'+i+'"]');if(a&&Number(a.value)>0)pr.push({points:Number(a.value),price:b.value})}try{await api("/api/admin/config",{method:"POST",body:JSON.stringify({contact:$("cfgContact").value,prices:pr})});toast("Shop settings saved.")}catch(e){toast(e.message)}};
+/* users: columns, ban, export */
+var th=document.querySelector("#page-users thead tr");if(th)th.innerHTML="<th>USERNAME</th><th>POINTS</th><th>USED</th><th>RUNS</th><th>DEVICE</th><th>STATUS</th><th>ACTION</th>";
+renderUsers=function(){var q=$("userSearch").value.toLowerCase();var arr=cachedUsers.filter(function(u){return(u.username||"").toLowerCase().indexOf(q)>-1});$("usersBody").innerHTML=arr.map(function(u){var bn=u.status==="BANNED";return'<tr><td>'+esc(u.username)+'</td><td>'+Number(u.balance||0).toLocaleString()+' PTS</td><td>'+Number(u.spent||0).toLocaleString()+'</td><td>'+(u.runs||0)+'</td><td>'+esc(u.deviceId||"Not linked")+'</td><td>'+esc(u.status||"ACTIVE")+'</td><td><button class="secondary" data-adjust="'+esc(u.username)+'">ADJUST</button> <button class="secondary'+(bn?"":" ban")+'" data-ban="'+esc(u.username)+'" data-to="'+(bn?"ACTIVE":"BANNED")+'">'+(bn?"UNBAN":"BAN")+'</button></td></tr>'}).join("")||'<tr><td colspan="7" class="muted">No users found.</td></tr>'};
+$("usersBody").addEventListener("click",async function(e){var b=e.target.closest("[data-ban]");if(!b)return;try{await api("/api/admin/users/"+encodeURIComponent(b.dataset.ban)+"/status",{method:"POST",body:JSON.stringify({status:b.dataset.to})});await users();toast(b.dataset.to==="BANNED"?"User banned.":"User unbanned.")}catch(x){toast(x.message)}});
+function exp(pageId,btnId,label,fn){var h=document.querySelector("#page-"+pageId+" .heading"),b=document.createElement("button");b.className="secondary";b.id=btnId;b.textContent=label;b.style.marginLeft="8px";var rf=h.querySelector("button");if(rf)rf.parentNode.insertBefore(b,rf);else h.appendChild(b);b.onclick=function(){fn().catch(function(e){toast(e.message)})}}
+exp("users","expUC","⬇ CSV",async function(){var d=await api("/api/admin/users");dl("users_"+day()+".csv",csv(d.users,["username","balance","spent","runs","last","deviceId","status"]),"text/csv");toast("Users exported.")});
+exp("users","expUJ","⬇ JSON",async function(){var d=await api("/api/admin/users");dl("users_"+day()+".json",JSON.stringify(d.users,null,2),"application/json");toast("Users exported.")});
+exp("keys","expKC","⬇ CSV",async function(){var d=await api("/api/admin/keys");dl("keys_"+day()+".csv",csv(d.keys,["keyId","username","amount","expiresAt","status"]),"text/csv");toast("Keys exported.")});
+exp("ledger","expLC","⬇ CSV",async function(){var d=await api("/api/admin/ledger");dl("transactions_"+day()+".csv",csv(d.items,["createdAt","username","description","amount"]),"text/csv");toast("Transactions exported.")});
 })();
 </script>
 </body></html>
